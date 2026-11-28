@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(92);
+select plan(99);
 
 -- Fixtures (as the table owner: RLS does not apply) ------------------------------------------
 insert into auth.users (id, email) values
@@ -36,8 +36,9 @@ select ok((select relrowsecurity from pg_class where oid = 'public.leads'::regcl
 select ok((select relrowsecurity from pg_class where oid = 'public.enquiries'::regclass),
   'row-level security is enabled on enquiries');
 
--- The exact privileges, not one statement at a time: any extra grant (INSERT, UPDATE, DELETE,
--- TRUNCATE, REFERENCES, TRIGGER) to visitors or signed-in users fails here. TRUNCATE skips RLS.
+-- The exact table-level privileges, not one statement at a time: any extra grant (INSERT, UPDATE,
+-- DELETE, TRUNCATE, REFERENCES, TRIGGER) to visitors or signed-in users fails here (TRUNCATE skips
+-- RLS). Column-level grants are a separate catalog: the is_empty check below covers them.
 select table_privs_are('public', 'leads', 'anon', array[]::text[],
   'a signed-out visitor holds no privilege on leads');
 select table_privs_are('public', 'enquiries', 'anon', array[]::text[],
@@ -46,6 +47,12 @@ select table_privs_are('public', 'leads', 'authenticated', array['SELECT'],
   'signed-in users may only read leads (writes go through the lead functions)');
 select table_privs_are('public', 'enquiries', 'authenticated', array['SELECT'],
   'signed-in users may only read enquiries');
+select is_empty(
+  $$select grantee, table_name, column_name, privilege_type
+      from information_schema.column_privileges
+     where table_schema = 'public' and table_name in ('leads', 'enquiries')
+       and (grantee in ('anon', 'PUBLIC') or (grantee = 'authenticated' and privilege_type <> 'SELECT'))$$,
+  'no column-level grant beyond reading for signed-in users on leads or enquiries');
 
 -- The exact set of columns that may be empty; every other column is required. A NULL passes
 -- every CHECK, and a NULL email would also slip past the one-open-lead index.
@@ -180,6 +187,13 @@ select throws_ok(
   $$update public.leads set email_normalized = 'a b@example.com'
     where id = '00000000-0000-0000-0000-00000000c001'$$,
   '23514', null, 'a lead email with a space inside is refused');
+select throws_ok(
+  $$update public.leads set email_normalized = E'a\tb@example.com'
+    where id = '00000000-0000-0000-0000-00000000c001'$$,
+  '23514', null, 'a lead email with a tab inside is refused');
+select throws_ok(
+  $$update public.leads set consent_version = '' where id = '00000000-0000-0000-0000-00000000c001'$$,
+  '23514', null, 'a lead without a consent wording version is refused');
 select lives_ok(
   $$update public.enquiries
        set name = repeat('n', 200), company = repeat('c', 200), phone = repeat('1', 30),
@@ -262,6 +276,14 @@ select throws_ok(
   $$update public.enquiries set channel = 'foo'
     where lead_id = '00000000-0000-0000-0000-00000000c002'$$,
   '23514', null, 'an unknown channel is refused');
+select throws_ok(
+  $$update public.enquiries set channel = 'whatsapp'
+    where lead_id = '00000000-0000-0000-0000-00000000c002'$$,
+  '23514', null, 'a planned but not yet built channel (whatsapp) is refused');
+select throws_ok(
+  $$update public.enquiries set channel = 'telegram'
+    where lead_id = '00000000-0000-0000-0000-00000000c002'$$,
+  '23514', null, 'a planned but not yet built channel (telegram) is refused');
 select throws_ok(
   $$insert into public.enquiries
       (lead_id, name, company, challenge, language, consent_at, consent_version)
@@ -377,6 +399,10 @@ select lives_ok(
       from unnest(array['micro', 'pequena', 'mediana', 'grande']) as s(size)
       cross join unnest(array['gestion', 'web', 'apps', 'ia', 'automatizacion']) as v(service)$$,
   'every company size and every service from the website form is accepted');
+select is(
+  (select count(distinct (company_size, service))::int from public.enquiries
+    where lead_id = '00000000-0000-0000-0000-00000000c002' and company_size is not null),
+  20, 'all 20 size-and-service combinations were really stored on enquiries');
 select lives_ok(
   $$insert into public.leads
       (email_normalized, name, company, company_size, service, language, consent_at, consent_version)
@@ -387,6 +413,10 @@ select lives_ok(
       cross join unnest(array['es', 'en']) as l(lang)
      where (l.lang = 'es') = (v.service in ('gestion', 'apps', 'automatizacion'))$$,
   'a lead accepts every company size, service and language from the website form');
+select is(
+  (select count(distinct (company_size, service, language))::int from public.leads
+    where email_normalized like 'combo-%'),
+  20, 'all 20 size-and-service combinations were really inserted, in both languages');
 
 -- Removing a member's sign-in account keeps their leads, unassigned (AC15).
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b5', 'leaver@example.com');
