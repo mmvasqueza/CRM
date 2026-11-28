@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(45);
+select plan(46);
 
 -- Fixtures (as the table owner: RLS does not apply, triggers do).
 insert into auth.users (id, email) values
@@ -202,8 +202,12 @@ select throws_ok(
 );
 
 -- No owner-level bypass of the guard --------------------------------------------------------
-select throws_ok($$truncate public.members$$, 'P0001', 'TRUNCATE_FORBIDDEN',
+-- Since T006, leads reference members, so a plain TRUNCATE is stopped by the foreign key first
+-- (0A000). CASCADE skips that check and would empty leads too: only the trigger stops it.
+select throws_ok($$truncate public.members$$, '0A000', null,
   'emptying the whole table at once is refused (it would skip the per-row guard)');
+select throws_ok($$truncate public.members cascade$$, 'P0001', 'TRUNCATE_FORBIDDEN',
+  'emptying it with CASCADE (which skips the foreign-key check) is refused by the trigger');
 select throws_ok(
   $$update public.members set user_id = '00000000-0000-0000-0000-0000000000a5'
     where user_id = '00000000-0000-0000-0000-0000000000a4'$$,
