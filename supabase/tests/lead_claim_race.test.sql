@@ -2,8 +2,9 @@
 -- the other is told it was already taken. A real race needs two sessions, so this file opens two
 -- extra connections with dblink. Their fixtures must be committed to be visible to each other, so
 -- they use their own ids and are deleted at the start (left-overs) and at the end.
--- The same harness proves the row locks in set_lead_status (FOR UPDATE) and assign_lead (FOR SHARE):
--- without them, a change committed by another session in between would be ignored.
+-- The same harness proves the row locks in set_lead_status (FOR UPDATE) and assign_lead (FOR SHARE),
+-- the last-admin advisory lock (T005, AC27) and the same-email insert race in submit_enquiry (T007,
+-- AC6): without them, a change committed by another session in between would be ignored.
 -- The fixtures include an admin; to delete it when no other active admin exists, cleanup switches
 -- the last-admin trigger off and on again inside one transaction (all or nothing).
 -- The connection uses the LOCAL Supabase default password (postgres/postgres) — the same value as
@@ -12,7 +13,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 
-select plan(11);
+select plan(18);
 
 select set_config('race.conn', format(
   'host=%s port=%s dbname=%s user=postgres password=postgres',
@@ -22,24 +23,28 @@ select set_config('race.conn', format(
 select extensions.dblink_connect('race_a', current_setting('race.conn'));
 select extensions.dblink_connect('race_b', current_setting('race.conn'));
 
--- Committed fixtures (on race_a): two active sales members, one admin and one unassigned lead.
+-- Committed fixtures (on race_a): two active sales members, two admins and one unassigned lead.
 select extensions.dblink_exec('race_a', $sql$
   begin;
   alter table public.members disable trigger members_keep_an_admin;
-  delete from public.leads where id = '00000000-0000-0000-0000-0000000000c9';
+  delete from public.leads where id = '00000000-0000-0000-0000-0000000000c9'
+                              or email_normalized = 'race-intake@example.com';
   delete from auth.users where id in ('00000000-0000-0000-0000-0000000000c1',
                                       '00000000-0000-0000-0000-0000000000c2',
-                                      '00000000-0000-0000-0000-0000000000c3');
+                                      '00000000-0000-0000-0000-0000000000c3',
+                                      '00000000-0000-0000-0000-0000000000c4');
   alter table public.members enable trigger members_keep_an_admin;
   commit;
   insert into auth.users (id, email) values
     ('00000000-0000-0000-0000-0000000000c1', 'race-a@example.com'),
     ('00000000-0000-0000-0000-0000000000c2', 'race-b@example.com'),
-    ('00000000-0000-0000-0000-0000000000c3', 'race-admin@example.com');
+    ('00000000-0000-0000-0000-0000000000c3', 'race-admin@example.com'),
+    ('00000000-0000-0000-0000-0000000000c4', 'race-admin2@example.com');
   insert into public.members (user_id, email, role) values
     ('00000000-0000-0000-0000-0000000000c1', 'race-a@example.com', 'sales'),
     ('00000000-0000-0000-0000-0000000000c2', 'race-b@example.com', 'sales'),
-    ('00000000-0000-0000-0000-0000000000c3', 'race-admin@example.com', 'admin');
+    ('00000000-0000-0000-0000-0000000000c3', 'race-admin@example.com', 'admin'),
+    ('00000000-0000-0000-0000-0000000000c4', 'race-admin2@example.com', 'admin');
   insert into public.leads (id, email_normalized, name, company, language, consent_at, consent_version)
   values ('00000000-0000-0000-0000-0000000000c9', 'race@example.com', 'Race', 'R', 'es', now(), 'v1');
 $sql$);
@@ -179,14 +184,72 @@ select is(
   '00000000-0000-0000-0000-0000000000c1'::uuid,
   'and the lead stays with its owner');
 
+-- Two admins demoted at the same moment (T005, AC27): c3 and c4 are the only active admins. The
+-- trigger's advisory lock makes the second change wait for the first, then see it and refuse.
+select extensions.dblink_exec('race_a', $sql$
+  begin;
+  update public.members set role = 'sales'
+   where user_id = '00000000-0000-0000-0000-0000000000c3';
+$sql$);
+select extensions.dblink_send_query('race_b',
+  $sql$update public.members set role = 'sales'
+        where user_id = '00000000-0000-0000-0000-0000000000c4'$sql$);
+select pg_sleep(0.5);
+select is(extensions.dblink_is_busy('race_b'), 1,
+  'a second admin demotion waits while the first is not committed');
+select extensions.dblink_exec('race_a', 'commit');
+select count(*) from extensions.dblink_get_result('race_b', false) as t(r text);
+select count(*) from extensions.dblink_get_result('race_b', false) as t(r text);
+select matches(extensions.dblink_error_message('race_b'), 'LAST_ADMIN',
+  'then it sees the first demotion and is refused: an active admin always remains (AC27)');
+select is(
+  (select count(*)::int from public.members where role = 'admin' and active
+     and user_id in ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c4')),
+  1, 'exactly one of the two admins is still an active admin');
+
+-- Two enquiries for the same new email at the same moment (T007, AC6): the second waits for the
+-- first insert, finds the new lead and merges into it; nobody gets an error and nothing is lost.
+select extensions.dblink_exec('race_a', $sql$
+  begin;
+  set local role service_role;
+  do $d$ begin perform public.submit_enquiry('{"name":"Race","company":"R","email":"Race-Intake@Example.com","challenge":"Hello",
+            "language":"es","consent_at":"2026-11-28T10:00:00Z","consent_version":"v1"}'::jsonb); end $d$;
+$sql$);
+select extensions.dblink_exec('race_b', $sql$
+  begin;
+  set local role service_role;
+$sql$);
+select extensions.dblink_send_query('race_b', $sql$
+  select merged::text from public.submit_enquiry('{"name":"Race","company":"R","email":"Race-Intake@Example.com","challenge":"Hello",
+            "language":"es","consent_at":"2026-11-28T10:00:00Z","consent_version":"v1"}'::jsonb)
+$sql$);
+select pg_sleep(0.5);
+select is(extensions.dblink_is_busy('race_b'), 1,
+  'a second enquiry for the same new email waits for the first');
+select extensions.dblink_exec('race_a', 'commit');
+select is(
+  (select array_agg(r) from extensions.dblink_get_result('race_b', false) as t(r text)),
+  array['true'], 'the second enquiry merges into the lead the first one created (AC6)');
+select count(*) from extensions.dblink_get_result('race_b', false) as t(r text);
+select extensions.dblink_exec('race_b', 'commit');
+select is(
+  (select count(*)::int from public.leads where email_normalized = 'race-intake@example.com'), 1,
+  'there is one lead for that email');
+select is(
+  (select count(*)::int from public.enquiries e join public.leads l on l.id = e.lead_id
+    where l.email_normalized = 'race-intake@example.com'), 2,
+  'and it holds both enquiries');
+
 -- Clean up the committed fixtures.
 select extensions.dblink_exec('race_a', $sql$
   begin;
   alter table public.members disable trigger members_keep_an_admin;
-  delete from public.leads where id = '00000000-0000-0000-0000-0000000000c9';
+  delete from public.leads where id = '00000000-0000-0000-0000-0000000000c9'
+                              or email_normalized = 'race-intake@example.com';
   delete from auth.users where id in ('00000000-0000-0000-0000-0000000000c1',
                                       '00000000-0000-0000-0000-0000000000c2',
-                                      '00000000-0000-0000-0000-0000000000c3');
+                                      '00000000-0000-0000-0000-0000000000c3',
+                                      '00000000-0000-0000-0000-0000000000c4');
   alter table public.members enable trigger members_keep_an_admin;
   commit;
 $sql$);
