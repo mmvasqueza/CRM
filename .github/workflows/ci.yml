@@ -111,6 +111,23 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Integration tests run against a real local Supabase (plan §5: Postgres and RLS are never
+      # mocked). Its URL and keys reach the tests as SUPABASE_TEST_* (tests/support/local-supabase.ts).
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0 # same CLI as local; 3.x reads supabase/config.jsonc
+      - run: supabase start
+      - name: Point integration tests at the local stack
+        run: |
+          eval "$(supabase status -o env)"
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "::add-mask::$SECRET_KEY"
+          {
+            echo "SUPABASE_TEST_URL=$API_URL"
+            echo "SUPABASE_TEST_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_TEST_SECRET_KEY=$SECRET_KEY"
+            echo "SUPABASE_TEST_MAILPIT_URL=$MAILPIT_URL"
+          } >> "$GITHUB_ENV"
       - run: pnpm test:coverage
       # Enforce the P7 bar here, independent of whatever thresholds the test config sets.
       # Requires the coverage "json-summary" reporter. Global line coverage — stricter on average

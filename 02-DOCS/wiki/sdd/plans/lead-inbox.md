@@ -96,7 +96,8 @@ POST /api/leads   (public; CORS: INTAKE_ALLOWED_ORIGINS only; OPTIONS preflight 
                                                            (SPAM body identical to a generic failure)
   -> 429 RATE_LIMITED                                      > 5 per source / 10 min
   -> 500 INTERNAL                                          anything else; generic message
-  - order of checks: origin → body size → Zod → honeypot → rate limit → Turnstile → submit
+  - order of checks: origin → body size → Zod → rate limit → honeypot → Turnstile → submit
+    (the rate limit is counted before both spam checks, so their failures count — T012 review, 2026-11-30)
   - rate-limit key: sha256(client IP + RATE_LIMIT_SALT); raw IP never stored or logged
   - honeypot / Turnstile failures still count against the rate limit
 
