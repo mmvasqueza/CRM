@@ -12,6 +12,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // Integration tests share one real local Supabase (plan §5). Files run one at a time, so one
+    // suite's rows (members, leads, alert jobs) never land in another suite's assertions.
+    fileParallelism: false,
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",

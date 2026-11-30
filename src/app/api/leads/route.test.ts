@@ -21,6 +21,16 @@ import { rateLimitKey } from "@/features/leads/intake/handler";
 
 vi.mock("server-only", () => ({}));
 
+// after() needs a live Next.js request; here it records the scheduled work instead, so a test can
+// check that the response never waits for it and run it when it wants (T014).
+const scheduled = vi.hoisted(() => [] as (() => unknown)[]);
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => {
+    scheduled.push(task);
+  },
+}));
+
 const ORIGIN = "https://site.example";
 const ALWAYS_PASS = "1x0000000000000000000000000000000AA";
 const ALWAYS_FAIL = "2x0000000000000000000000000000000AA";
@@ -111,6 +121,7 @@ beforeEach(() => {
   vi.stubEnv("TURNSTILE_SECRET_KEY", ALWAYS_PASS);
   vi.stubEnv("RATE_LIMIT_SALT", SALT);
   logged.length = 0;
+  scheduled.length = 0;
   const keep = (...args: unknown[]) => {
     logged.push(args.map(String).join(" "));
   };

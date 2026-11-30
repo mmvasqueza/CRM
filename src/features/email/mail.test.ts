@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import {
+  CAPTURE_LIMIT,
   MailError,
   RESEND_URL,
   createCaptureAdapter,
@@ -124,6 +125,18 @@ describe("createResendAdapter", () => {
       timeoutMs: 20,
     });
     expect(await codeOf(mail.send(message))).toBe("TIMEOUT");
+  });
+});
+
+describe("createCaptureAdapter — bounded", () => {
+  it("keeps only the last CAPTURE_LIMIT messages", async () => {
+    const mail = createCaptureAdapter();
+    for (let i = 0; i < CAPTURE_LIMIT + 5; i++) {
+      await mail.send({ ...message, to: `m${i}@example.com` });
+    }
+    expect(mail.sent).toHaveLength(CAPTURE_LIMIT);
+    expect(mail.sent[0]?.to).toBe("m5@example.com");
+    expect(mail.sent.at(-1)?.to).toBe(`m${CAPTURE_LIMIT + 4}@example.com`);
   });
 });
 

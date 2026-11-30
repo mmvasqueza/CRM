@@ -74,7 +74,10 @@ export function createResendAdapter(options: ResendOptions): MailAdapter {
   };
 }
 
-/** Keeps every message in memory instead of sending it. */
+/** How many messages the capture box keeps; older ones are dropped (bounded memory). */
+export const CAPTURE_LIMIT = 200;
+
+/** Keeps the last CAPTURE_LIMIT messages in memory instead of sending them (tests, E2E). */
 export function createCaptureAdapter(): MailAdapter & {
   readonly sent: readonly MailMessage[];
 } {
@@ -83,6 +86,8 @@ export function createCaptureAdapter(): MailAdapter & {
     sent,
     send(message) {
       sent.push(message);
+      if (sent.length > CAPTURE_LIMIT)
+        sent.splice(0, sent.length - CAPTURE_LIMIT);
       return Promise.resolve();
     },
   };

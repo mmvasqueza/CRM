@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { log } from "@/lib/log";
+import { runAlertDispatchQuietly } from "@/features/email/alerts/run";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { readIntakeConfig } from "@/features/leads/intake/config";
 import { createIntakeDb } from "@/features/leads/intake/db";
@@ -17,6 +19,8 @@ function handler() {
     verifyTurnstile: (token, ip) =>
       verifyTurnstile(token, ip, { secret: config.turnstileSecret }),
     log,
+    // Alerts go out after the response, never inside it (P22); a failure only delays them (AC22).
+    onRecorded: () => after(runAlertDispatchQuietly),
   });
 }
 
