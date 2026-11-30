@@ -14,6 +14,7 @@ import {
   appEnvForLocalSupabase,
   testAdminClient,
 } from "../../../../tests/support/local-supabase";
+import { rateLimitKey } from "@/features/leads/intake/handler";
 
 // T012 — POST /api/leads end to end against the real local Supabase (plan §5: Postgres, the
 // Zod schema and the check order are never mocked). Turnstile uses Cloudflare's test secrets.
@@ -34,8 +35,12 @@ const logged: string[] = [];
 
 // Each call returns a new address (no two tests share a rate-limit source).
 let ipCounter = 0;
+const usedIps: string[] = [];
 function freshIp(): string {
   ipCounter += 1;
+  usedIps.push(
+    `10.${(ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`,
+  );
   return `10.${(ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
 }
 
@@ -124,6 +129,17 @@ afterAll(async () => {
     .delete()
     .like("email_normalized", `%@${DOMAIN}`);
   if (error) throw new Error(`test cleanup failed: ${error.code}`);
+  // The rate-limit rows this run created (other suites on the same stack read that table).
+  // In batches: one long key list would overflow the request URL.
+  const keys = usedIps.map((ip) => rateLimitKey(ip, SALT));
+  for (let i = 0; i < keys.length; i += 40) {
+    const rates = await db
+      .from("intake_rate")
+      .delete()
+      .in("key_hash", keys.slice(i, i + 40));
+    if (rates.error)
+      throw new Error(`test cleanup failed: ${rates.error.code}`);
+  }
 });
 
 describe("POST /api/leads — accepted (AC1)", () => {
@@ -402,6 +418,12 @@ describe("POST /api/leads — repeat enquiry (AC6)", () => {
         "Second message.",
         "We need a new website before March.",
       ]);
+      // Each enquiry keeps its own received time (AC6: "both messages with their times").
+      const times = (leads[0]?.enquiries ?? []).map((enquiry) =>
+        Date.parse(String(enquiry.submitted_at)),
+      );
+      expect(times.every((time) => Number.isFinite(time))).toBe(true);
+      expect(new Set(times).size).toBe(2);
     },
     LIVE * 2,
   );

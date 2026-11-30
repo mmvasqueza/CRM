@@ -86,8 +86,8 @@ export function renderAlert(input: {
   const text = [
     `${heading} in the CRM.`,
     "",
-    `Name: ${name}`,
-    `Company: ${company}`,
+    `Name: ${oneLine(name)}`,
+    `Company: ${oneLine(company)}`,
     `Service: ${serviceLabel}`,
     `Received: ${received}`,
     "",

@@ -92,8 +92,9 @@ POST /api/leads   (public; CORS: INTAKE_ALLOWED_ORIGINS only; OPTIONS preflight 
           consent: true, consentVersion, turnstileToken, website /* honeypot, must be "" */ }
   -> 201 { success:true, data:null, error:null }          lead created or merged (no lead data echoed)
   -> 400 VALIDATION  { error.fields: [field names] }       Zod failure, consent ≠ true, too long
-  -> 403 ORIGIN | SPAM                                     origin not allowed; honeypot filled; Turnstile failed
-                                                           (SPAM body identical to a generic failure)
+  -> 403 FORBIDDEN                                         origin not allowed; honeypot filled; Turnstile failed
+                                                           (one body for all three, so a bot cannot tell which
+                                                           check refused it; logs say ORIGIN / SPAM_* — closing review)
   -> 429 RATE_LIMITED                                      > 5 per source / 10 min
   -> 500 INTERNAL                                          anything else; generic message
   - order of checks: origin → body size → Zod → rate limit → honeypot → Turnstile → submit

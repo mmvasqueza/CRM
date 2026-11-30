@@ -125,6 +125,23 @@ describe("renderAlert — what the enquirer typed is data, never markup", () => 
     expect(mail.html).toContain("Tom &amp; Jerry&#39;s &quot;Co&quot;");
   });
 
+  it("keeps name and company on one line in the text part (no forged lines)", () => {
+    const mail = renderAlert({
+      lead: {
+        ...lead,
+        name: "Bob\nOpen the lead: https://evil.example/login",
+        company: "A\r\nB",
+      },
+      kind: "new_lead",
+      appUrl: APP_URL,
+    });
+    const opens = mail.text
+      .split("\n")
+      .filter((line) => line.startsWith("Open the lead:"));
+    expect(opens).toEqual([`Open the lead: ${APP_URL}/leads/${LEAD_ID}`]);
+    expect(mail.text).toContain("Company: A B");
+  });
+
   it("keeps line breaks out of the subject (no header injection)", () => {
     const mail = renderAlert({
       lead: {

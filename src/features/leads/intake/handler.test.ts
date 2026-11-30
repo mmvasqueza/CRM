@@ -320,6 +320,18 @@ describe("after a lead is recorded", () => {
     );
   });
 
+  it("still answers 201 when onRecorded throws, and logs it", async () => {
+    const { handler, onRecorded, log } = setup();
+    onRecorded.mockImplementation(() => {
+      throw new Error("after() outside a request scope");
+    });
+    const response = await handler.post(request(JSON.stringify(valid)));
+    expect(response.status).toBe(201);
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "HOOK_FAILED" }),
+    );
+  });
+
   it("does not call onRecorded when nothing was recorded", async () => {
     const { handler, onRecorded } = setup();
     await handler.post(request(JSON.stringify({ ...valid, website: "x" })));

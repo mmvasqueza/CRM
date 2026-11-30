@@ -230,7 +230,17 @@ export function createIntakeHandler(deps: IntakeDeps) {
         toSubmitPayload(parsed.data, now()),
       );
       done(result.merged ? "MERGED" : "CREATED", { leadId: result.leadId });
-      deps.onRecorded?.(result);
+      // The lead is committed: whatever the hook does, the visitor is told it was received, so a
+      // retry never adds a duplicate enquiry (closing review).
+      try {
+        deps.onRecorded?.(result);
+      } catch {
+        deps.log.error({
+          requestId,
+          leadId: result.leadId,
+          outcome: "HOOK_FAILED",
+        });
+      }
       return envelope(201, null, cors);
     } catch (error) {
       done(

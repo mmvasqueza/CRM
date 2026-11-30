@@ -396,6 +396,9 @@ select is(
 reset role;
 
 -- Rate limit: 5 per source per 10 minutes (AC4) --------------------------------------------------
+-- Start from an empty table inside this rolled-back transaction: rows another suite committed on
+-- the same local stack (the route integration test) must not change the "whole state" check below.
+delete from public.intake_rate;
 set local role service_role;
 select ok(public.rate_limit_hit('source-a'), 'hit 1 allowed');
 select ok(public.rate_limit_hit('source-a'), 'hit 2 allowed');
