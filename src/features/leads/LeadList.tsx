@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { formatWhen, STATUS_LABELS, statusPillClass } from "./display";
+import {
+  formatWhen,
+  ownerLabel,
+  STATUS_LABELS,
+  statusPillClass,
+} from "./display";
 import {
   LEAD_STATUSES,
   LEADS_PAGE_SIZE,
@@ -146,7 +151,7 @@ function LeadTableRow({ lead }: { readonly lead: LeadRow }) {
       <td className="px-5 py-3.5">
         {lead.ownerEmail ?? (
           <span className="text-slate-600 italic">
-            {lead.ownerId ? "Former member" : "Unassigned"}
+            {ownerLabel(lead.ownerId, null)}
           </span>
         )}
       </td>

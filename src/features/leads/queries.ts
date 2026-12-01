@@ -225,3 +225,133 @@ export async function listMembers(
       active: member.active,
     }));
 }
+
+// T020 — one lead with its whole enquiry history (AC1, AC6), read AS the member like the list:
+// RLS shows it to active members only. Enquiries come newest first (ties by id).
+
+export interface EnquiryView {
+  readonly id: string;
+  readonly submittedAt: string;
+  readonly channel: string;
+  readonly name: string;
+  readonly company: string;
+  readonly phone: string | null;
+  readonly companySize: string | null;
+  readonly service: string | null;
+  readonly challenge: string;
+  readonly language: string;
+  readonly consentAt: string;
+  readonly consentVersion: string;
+}
+
+export interface LeadDetail {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly company: string;
+  readonly phone: string | null;
+  readonly companySize: string | null;
+  readonly service: string | null;
+  readonly language: string;
+  readonly status: LeadStatus;
+  readonly ownerId: string | null;
+  readonly ownerEmail: string | null;
+  readonly receivedAt: string;
+  readonly consentAt: string;
+  readonly consentVersion: string;
+  readonly enquiries: readonly EnquiryView[];
+}
+
+const enquirySchema = z.object({
+  id: z.string(),
+  submitted_at: z.string(),
+  channel: z.string(),
+  name: z.string(),
+  company: z.string(),
+  phone: z.string().nullable(),
+  company_size: z.string().nullable(),
+  service: z.string().nullable(),
+  challenge: z.string(),
+  language: z.string(),
+  consent_at: z.string(),
+  consent_version: z.string(),
+});
+
+const detailSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email_normalized: z.string(),
+  company: z.string(),
+  phone: z.string().nullable(),
+  company_size: z.string().nullable(),
+  service: z.string().nullable(),
+  language: z.string(),
+  status: z.enum(LEAD_STATUSES),
+  owner_id: z.string().nullable(),
+  created_at: z.string(),
+  consent_at: z.string(),
+  consent_version: z.string(),
+  enquiries: z.array(enquirySchema),
+});
+
+const ENQUIRY_COLUMNS =
+  "id, submitted_at, channel, name, company, phone, company_size, service, challenge, language, consent_at, consent_version";
+const DETAIL_COLUMNS = `id, name, email_normalized, company, phone, company_size, service, language, status, owner_id, created_at, consent_at, consent_version, enquiries(${ENQUIRY_COLUMNS})`;
+
+const iso = (value: string): string => new Date(value).toISOString();
+
+function toEnquiry(row: z.infer<typeof enquirySchema>): EnquiryView {
+  return {
+    id: row.id,
+    submittedAt: iso(row.submitted_at),
+    channel: row.channel,
+    name: row.name,
+    company: row.company,
+    phone: row.phone,
+    companySize: row.company_size,
+    service: row.service,
+    challenge: row.challenge,
+    language: row.language,
+    consentAt: iso(row.consent_at),
+    consentVersion: row.consent_version,
+  };
+}
+
+/** One lead, or null when it does not exist, the id is malformed, or RLS hides it. */
+export async function getLead(
+  client: SupabaseClient,
+  id: string,
+): Promise<LeadDetail | null> {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [{ data, error }, members] = await Promise.all([
+    client
+      .from("leads")
+      .select(DETAIL_COLUMNS)
+      .eq("id", id)
+      .order("submitted_at", { referencedTable: "enquiries", ascending: false })
+      .order("id", { referencedTable: "enquiries", ascending: false })
+      .maybeSingle(),
+    listMembers(client),
+  ]);
+  if (error) throw new LeadsQueryError(error.code);
+  if (!data) return null;
+  const row = detailSchema.parse(data);
+  const owner = members.find((member) => member.id === row.owner_id);
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email_normalized,
+    company: row.company,
+    phone: row.phone,
+    companySize: row.company_size,
+    service: row.service,
+    language: row.language,
+    status: row.status,
+    ownerId: row.owner_id,
+    ownerEmail: owner?.email ?? null,
+    receivedAt: iso(row.created_at),
+    consentAt: iso(row.consent_at),
+    consentVersion: row.consent_version,
+    enquiries: row.enquiries.map(toEnquiry),
+  };
+}

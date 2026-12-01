@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  CHANNEL_LABELS,
+  COMPANY_SIZE_LABELS,
   CRM_TIME_ZONE,
   formatWhen,
+  LANGUAGE_LABELS,
+  SERVICE_LABELS,
   STATUS_LABELS,
   statusPillClass,
 } from "./display";
@@ -17,6 +21,26 @@ describe("STATUS_LABELS", () => {
       qualified: "Qualified",
       disqualified: "Disqualified",
     });
+  });
+});
+
+describe("labels for what the website form stores (T020)", () => {
+  it("names every company size, service, language and channel in plain words", () => {
+    expect(COMPANY_SIZE_LABELS).toEqual({
+      micro: "Micro",
+      pequena: "Small",
+      mediana: "Medium",
+      grande: "Large",
+    });
+    expect(SERVICE_LABELS).toEqual({
+      gestion: "Business management",
+      web: "Website",
+      apps: "Apps",
+      ia: "AI",
+      automatizacion: "Automation",
+    });
+    expect(LANGUAGE_LABELS).toEqual({ es: "Spanish", en: "English" });
+    expect(CHANNEL_LABELS).toEqual({ website: "Website form" });
   });
 });
 
