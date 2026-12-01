@@ -10,7 +10,10 @@ export const LINK_REQUESTED =
 
 export const EMAIL_INVALID = "Enter a valid email address.";
 
+export const SIGN_IN_UNAVAILABLE =
+  "Sign-in is unavailable right now. Please try again in a few minutes.";
+
 export interface SignInState {
-  readonly status: "idle" | "sent" | "invalid";
+  readonly status: "idle" | "sent" | "invalid" | "error";
   readonly message: string;
 }

@@ -93,7 +93,9 @@ async function jobsFor(leadId: string) {
   const { data, error } = await db
     .from("alert_jobs")
     .select("status, attempts, last_error_code, recipient_id")
-    .eq("lead_id", leadId);
+    .eq("lead_id", leadId)
+    // Only this test's member: a developer database may hold other members, who get jobs too.
+    .eq("recipient_id", memberId);
   if (error) throw new Error(`test query failed: ${error.code}`);
   return data ?? [];
 }

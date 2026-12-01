@@ -14,7 +14,7 @@ export function LoginForm() {
     requestSignInLinkAction,
     initial,
   );
-  const tone = state.status === "invalid" ? "text-red-700" : "text-emerald-800";
+  const tone = state.status === "sent" ? "text-emerald-800" : "text-red-700";
 
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
