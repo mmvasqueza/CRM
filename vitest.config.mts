@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // After every suite: removes the keeper test admin, so `supabase test db` starts clean (L241).
+    globalSetup: ["./tests/support/global-setup.ts"],
     // Integration tests share one real local Supabase (plan §5). Files run one at a time, so one
     // suite's rows (members, leads, alert jobs) never land in another suite's assertions.
     fileParallelism: false,

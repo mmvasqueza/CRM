@@ -19,7 +19,10 @@ const cookieStore = vi.hoisted(() => ({
 
 vi.mock("@supabase/ssr", () => ssr);
 vi.mock("@supabase/supabase-js", () => supabaseJs);
-vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+const nextHeaders = vi.hoisted(() => ({
+  cookies: vi.fn(async () => cookieStore),
+}));
+vi.mock("next/headers", () => nextHeaders);
 vi.mock("server-only", () => ({}));
 
 const URL_ = "http://127.0.0.1:54321";
@@ -59,6 +62,20 @@ describe("createBrowserSupabase", () => {
 });
 
 describe("createServerSupabase", () => {
+  it("reads the request's cookies before checking settings, so a build never pre-renders a signed-in page", async () => {
+    // During `next build`, reading cookies throws Next's "needs a request" signal, which makes the
+    // page request-time. Checking settings first threw a settings error instead and failed the build.
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    nextHeaders.cookies.mockRejectedValueOnce(
+      new Error("Dynamic server usage: cookies"),
+    );
+    const { createServerSupabase } = await import("./server");
+
+    await expect(createServerSupabase()).rejects.toThrow(
+      "Dynamic server usage: cookies",
+    );
+  });
+
   it("uses the publishable key and the request cookies (the user's own session)", async () => {
     const { createServerSupabase } = await import("./server");
 

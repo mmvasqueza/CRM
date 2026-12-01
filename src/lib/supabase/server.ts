@@ -6,8 +6,10 @@ import { readPublicEnv } from "@/lib/env";
 // Supabase client for Server Components, Server Actions and Route Handlers. It acts AS the
 // signed-in user (publishable key + session cookies), so row-level security applies.
 export async function createServerSupabase() {
-  const { supabaseUrl, supabasePublishableKey } = readPublicEnv();
+  // Cookies first: reading them is what tells Next.js the page needs a request, so `next build`
+  // never tries to pre-render a signed-in page (where the settings check would fail the build).
   const cookieStore = await cookies();
+  const { supabaseUrl, supabasePublishableKey } = readPublicEnv();
 
   return createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {

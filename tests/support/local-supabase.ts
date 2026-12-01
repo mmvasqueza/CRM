@@ -14,6 +14,8 @@ export interface LocalSupabase {
 
 let cached: LocalSupabase | undefined;
 
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
 function fromStatus(): Record<string, string> {
   const out = execSync("npx -y supabase@3.4.0 status -o env", {
     stdio: ["ignore", "pipe", "ignore"],
@@ -43,6 +45,13 @@ export function localSupabase(): LocalSupabase {
   if (!url || !publishableKey || !secretKey) {
     throw new Error(
       "Local Supabase is not running: start it with `npx supabase start` (integration tests need it).",
+    );
+  }
+  // The helpers write and delete with the secret key: only ever against a stack on this machine,
+  // never a real project, whatever SUPABASE_TEST_* says (review L247).
+  if (!LOCAL_HOSTS.has(new URL(url).hostname)) {
+    throw new Error(
+      "Integration tests run only on this machine: SUPABASE_TEST_URL must point at 127.0.0.1 or localhost.",
     );
   }
   cached = { url, publishableKey, secretKey, mailpitUrl };
