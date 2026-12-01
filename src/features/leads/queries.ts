@@ -260,6 +260,8 @@ export interface LeadDetail {
   readonly consentAt: string;
   readonly consentVersion: string;
   readonly enquiries: readonly EnquiryView[];
+  /** Every member (choices for the owner in the actions panel, T021). */
+  readonly members: readonly MemberOption[];
 }
 
 const enquirySchema = z.object({
@@ -353,5 +355,6 @@ export async function getLead(
     consentAt: iso(row.consent_at),
     consentVersion: row.consent_version,
     enquiries: row.enquiries.map(toEnquiry),
+    members,
   };
 }

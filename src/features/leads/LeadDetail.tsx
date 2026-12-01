@@ -143,7 +143,14 @@ function Enquiry({
   );
 }
 
-export function LeadDetailView({ lead }: { readonly lead: LeadDetail }) {
+export function LeadDetailView({
+  lead,
+  panel,
+}: {
+  readonly lead: LeadDetail;
+  /** The actions panel (T021), beside the details; it wraps below them on a phone. */
+  readonly panel?: ReactNode;
+}) {
   return (
     <>
       <Link
@@ -163,29 +170,32 @@ export function LeadDetailView({ lead }: { readonly lead: LeadDetail }) {
       <p className="mt-1 text-slate-600">
         {`${lead.company} · Owner: ${ownerLabel(lead.ownerId, lead.ownerEmail)} · First received ${formatWhen(lead.receivedAt)}`}
       </p>
-      <div className="mt-6 flex flex-col gap-6">
-        <Contact lead={lead} />
-        <section
-          aria-labelledby="enquiries-heading"
-          className="rounded-2xl border border-slate-200 bg-white p-6"
-        >
-          <h2 id="enquiries-heading" className="text-lg font-semibold">
-            {`Enquiries (${lead.enquiries.length})`}
-          </h2>
-          <p className="mt-1 mb-4 text-sm text-slate-600">
-            Everything the person sent, newest first.
-          </p>
-          <ol className="flex flex-col gap-4">
-            {lead.enquiries.map((enquiry, index) => (
-              <Enquiry
-                key={enquiry.id}
-                enquiry={enquiry}
-                position={index + 1}
-                count={lead.enquiries.length}
-              />
-            ))}
-          </ol>
-        </section>
+      <div className="mt-6 flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-6">
+          <Contact lead={lead} />
+          <section
+            aria-labelledby="enquiries-heading"
+            className="rounded-2xl border border-slate-200 bg-white p-6"
+          >
+            <h2 id="enquiries-heading" className="text-lg font-semibold">
+              {`Enquiries (${lead.enquiries.length})`}
+            </h2>
+            <p className="mt-1 mb-4 text-sm text-slate-600">
+              Everything the person sent, newest first.
+            </p>
+            <ol className="flex flex-col gap-4">
+              {lead.enquiries.map((enquiry, index) => (
+                <Enquiry
+                  key={enquiry.id}
+                  enquiry={enquiry}
+                  position={index + 1}
+                  count={lead.enquiries.length}
+                />
+              ))}
+            </ol>
+          </section>
+        </div>
+        {panel && <div className="flex-[1_1_18rem]">{panel}</div>}
       </div>
     </>
   );

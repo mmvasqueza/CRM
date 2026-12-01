@@ -55,6 +55,7 @@ const lead: LeadDetail = {
   consentAt: FIRST,
   consentVersion: "v1",
   enquiries: [repeat, first],
+  members: [],
 };
 
 function show(value: LeadDetail = lead) {

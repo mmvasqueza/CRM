@@ -127,6 +127,41 @@ describe("/leads/[id]", () => {
     expect(html).toContain("Inés Robleto");
     expect(html).toContain("Necesitamos controlar inventario de café.");
     expect(html).toContain("Enquiries (1)");
+    // T021: the actions panel, for this sales member on an unassigned lead.
+    expect(html).toMatch(/<aside[^>]*aria-labelledby="actions-heading"/);
+    expect(html).toContain("Claim this lead");
+    expect(html).not.toContain("Delete lead");
+  });
+
+  it("sends the member list to the panel only for admins, never to a sales member", async () => {
+    await signIn();
+    const { default: LeadPage } = await import("./page");
+
+    const page = (await LeadPage({
+      params: Promise.resolve({ id: leadId }),
+      searchParams: Promise.resolve({}),
+    })) as { props: { panel: { props: { members: unknown[] } } } };
+
+    expect(page.props.panel.props.members).toEqual([]);
+  });
+
+  it("gives an admin the member list, so the Owner choice works (L262)", async () => {
+    const admin = await createTestUser(DOMAIN, "admin");
+    for (const [name, value] of await signedInCookies(admin.email)) {
+      jar.set(name, value);
+    }
+    const { default: LeadPage } = await import("./page");
+
+    const page = (await LeadPage({
+      params: Promise.resolve({ id: leadId }),
+      searchParams: Promise.resolve({}),
+    })) as {
+      props: { panel: { props: { members: { email: string }[] } } };
+    };
+
+    expect(page.props.panel.props.members.map((m) => m.email)).toEqual(
+      expect.arrayContaining([admin.email, sales.email]),
+    );
   });
 
   it.each([randomUUID(), "not-a-uuid"])(
