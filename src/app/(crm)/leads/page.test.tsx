@@ -47,6 +47,8 @@ vi.mock("next/navigation", () => ({
     redirected.to = to;
     throw new Error("NEXT_REDIRECT");
   },
+  // The CRM navigation (CrmNav) marks the section in use from the address.
+  usePathname: () => "/leads",
 }));
 
 const DOMAIN = "t019-page.example.com";

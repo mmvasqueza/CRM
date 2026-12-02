@@ -71,6 +71,32 @@ async function isActiveMember(email: string): Promise<boolean> {
   return data?.active === true;
 }
 
+/**
+ * Emails an existing account its one-time sign-in link (token hash → /auth/confirm, expires after
+ * 24 h). Shared by sign-in and member invites (T022), so both use the one scanner-safe link.
+ * Never creates an account. Answers whether Supabase accepted the request.
+ */
+export async function sendSignInLink(email: string): Promise<boolean> {
+  const { supabaseUrl, supabasePublishableKey } = readPublicEnv();
+  // No session and no PKCE here: the token-hash link carries everything /auth/confirm needs.
+  const auth = createClient(supabaseUrl, supabasePublishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      flowType: "implicit",
+    },
+  }).auth;
+  const { error } = await auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: `${readAppUrl()}/auth/confirm`,
+    },
+  });
+  return !error;
+}
+
 /** Runs after the answer has gone out. Never throws. */
 export async function sendLinkIfActiveMember(
   email: string,
@@ -85,24 +111,8 @@ export async function sendLinkIfActiveMember(
       log.info({ outcome: "SIGN_IN_MAIL_LIMITED" });
       return;
     }
-    const { supabaseUrl, supabasePublishableKey } = readPublicEnv();
-    // No session and no PKCE here: the token-hash link carries everything /auth/confirm needs.
-    const auth = createClient(supabaseUrl, supabasePublishableKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        flowType: "implicit",
-      },
-    }).auth;
-    const { error } = await auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: false,
-        emailRedirectTo: `${readAppUrl()}/auth/confirm`,
-      },
-    });
-    log.info({ outcome: error ? "SIGN_IN_LINK_FAILED" : "SIGN_IN_LINK_SENT" });
+    const sent = await sendSignInLink(email);
+    log.info({ outcome: sent ? "SIGN_IN_LINK_SENT" : "SIGN_IN_LINK_FAILED" });
   } catch {
     log.error({ outcome: "SIGN_IN_LINK_FAILED" });
   }
