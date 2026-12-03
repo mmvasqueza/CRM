@@ -114,6 +114,27 @@ async function memberByEmail(email: string) {
   } | null;
 }
 
+/**
+ * The "last admin" cases only mean something when this suite's admin really is the only active
+ * admin. Any other admin in the database (demo data, leftovers) would let the demotion through
+ * and leave every later test signed in as a demoted admin (owner audit 2026-12-02, T031): so the
+ * test stops here, before touching its own admin, and says why.
+ */
+async function expectOnlyActiveAdmin(email: string): Promise<void> {
+  const { data, error } = await db
+    .from("members")
+    .select("email")
+    .eq("role", "admin")
+    .eq("active", true);
+  if (error) throw new Error(`test read failed: ${error.code}`);
+  const others = (data ?? []).filter((row) => row.email !== email).length;
+  if (others > 0) {
+    throw new Error(
+      `test precondition failed: ${others} other active admin(s) in the local database — run \`npx supabase db reset\``,
+    );
+  }
+}
+
 async function mailTo(email: string): Promise<readonly { ID: string }[]> {
   const { mailpitUrl } = localSupabase();
   const response = await fetch(
@@ -339,6 +360,7 @@ describe("changeRole", () => {
       true,
     );
     try {
+      await expectOnlyActiveAdmin(admin.email);
       const result = await changeRole(asAdmin, admin.userId, "sales");
       expect(result.error).toEqual({
         code: "LAST_ADMIN",
@@ -437,6 +459,7 @@ describe("setActive, the hard cases", () => {
       true,
     );
     try {
+      await expectOnlyActiveAdmin(admin.email);
       const result = await setActive(asAdmin, admin.userId, false);
       expect(result.error).toEqual({
         code: "LAST_ADMIN",

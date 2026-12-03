@@ -16,9 +16,83 @@ async function load(url: string) {
   return import("./local-supabase");
 }
 
+const ENV_NAMES = [
+  "SUPABASE_TEST_URL",
+  "SUPABASE_TEST_PUBLISHABLE_KEY",
+  "SUPABASE_TEST_SECRET_KEY",
+  "SUPABASE_TEST_MAILPIT_URL",
+] as const;
+
+/** Loads the module with exactly these SUPABASE_TEST_* values and a fake `supabase status`. */
+async function loadWith(
+  env: Partial<Record<(typeof ENV_NAMES)[number], string>>,
+  status: string | Error,
+) {
+  vi.resetModules();
+  for (const name of ENV_NAMES) vi.stubEnv(name, env[name]);
+  const execSync = vi.fn(() => {
+    if (status instanceof Error) throw status;
+    return status;
+  });
+  vi.doMock("node:child_process", () => ({ execSync }));
+  return { ...(await import("./local-supabase")), execSync };
+}
+
+const STATUS = [
+  'API_URL="http://127.0.0.1:54321"',
+  'PUBLISHABLE_KEY="sb_publishable_status"',
+  'SECRET_KEY="sb_secret_status"',
+].join("\n");
+
 afterEach(() => {
+  vi.doUnmock("node:child_process");
   vi.unstubAllEnvs();
   vi.resetModules();
+});
+
+// T031 review — the global setup skips its database check only when no stack is running, so
+// "not running" must be what a stopped stack actually produces, and a partly preset environment
+// must never look like a stopped stack.
+describe("localSupabase when the stack is stopped or partly configured", () => {
+  it("says the stack is not running when `supabase status` itself fails", async () => {
+    const { localSupabase } = await loadWith(
+      {},
+      new Error("Command failed: npx -y supabase@3.4.0 status -o env"),
+    );
+
+    expect(() => localSupabase()).toThrow(/Local Supabase is not running/);
+  });
+
+  it("fills in what a partly preset environment lacks from `supabase status`", async () => {
+    const { localSupabase, execSync } = await loadWith(
+      {
+        SUPABASE_TEST_URL: "http://127.0.0.1:54321",
+        SUPABASE_TEST_SECRET_KEY: "sb_secret_env",
+      },
+      STATUS,
+    );
+
+    expect(localSupabase()).toMatchObject({
+      url: "http://127.0.0.1:54321",
+      publishableKey: "sb_publishable_status",
+      secretKey: "sb_secret_env",
+    });
+    expect(execSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not run `supabase status` when everything is preset (CI, or after the global setup)", async () => {
+    const { localSupabase, execSync } = await loadWith(
+      {
+        SUPABASE_TEST_URL: "http://127.0.0.1:54321",
+        SUPABASE_TEST_PUBLISHABLE_KEY: "sb_publishable_env",
+        SUPABASE_TEST_SECRET_KEY: "sb_secret_env",
+      },
+      new Error("must not be called"),
+    );
+
+    expect(localSupabase().publishableKey).toBe("sb_publishable_env");
+    expect(execSync).not.toHaveBeenCalled();
+  });
 });
 
 describe("localSupabase", () => {

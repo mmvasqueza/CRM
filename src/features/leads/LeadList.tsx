@@ -25,7 +25,7 @@ interface LeadListProps {
 }
 
 const FIELD =
-  "min-h-11 rounded-lg border border-slate-400 bg-white px-3 text-base text-slate-900";
+  "min-h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 text-base text-slate-900";
 const LABEL = "text-sm font-semibold text-slate-700";
 
 /** The list's address for a page, keeping the search and filters (page 1 is left out). */
@@ -66,7 +66,7 @@ function SearchForm({
           className={FIELD}
         />
       </div>
-      <div className="flex flex-[1_1_10rem] flex-col gap-1.5">
+      <div className="flex min-w-0 flex-[1_1_10rem] flex-col gap-1.5">
         <label htmlFor="status" className={LABEL}>
           Status
         </label>
@@ -84,7 +84,7 @@ function SearchForm({
           ))}
         </select>
       </div>
-      <div className="flex flex-[1_1_12rem] flex-col gap-1.5">
+      <div className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1.5">
         <label htmlFor="owner" className={LABEL}>
           Owner
         </label>

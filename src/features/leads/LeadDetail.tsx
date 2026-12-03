@@ -61,7 +61,7 @@ function Field({
   return (
     <div className={wide ? "sm:col-span-2" : undefined}>
       <dt className="text-sm font-semibold text-slate-600">{term}</dt>
-      <dd className="mt-1 text-slate-900">{children}</dd>
+      <dd className="mt-1 wrap-anywhere text-slate-900">{children}</dd>
     </div>
   );
 }
@@ -195,7 +195,7 @@ export function LeadDetailView({
             </ol>
           </section>
         </div>
-        {panel && <div className="flex-[1_1_18rem]">{panel}</div>}
+        {panel && <div className="min-w-0 flex-[1_1_18rem]">{panel}</div>}
       </div>
     </>
   );

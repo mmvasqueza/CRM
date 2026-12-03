@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { KEEPER_ADMIN_EMAIL, KEEPER_MARKER } from "./auth";
+import { assertCleanTestDatabase } from "./clean-database";
 import { localSupabase } from "./local-supabase";
 
 // Vitest global setup (review L241). The integration suites keep one permanent "keeper" admin so
@@ -35,6 +36,29 @@ function databaseContainer(): string {
   const id = /"project_id"\s*:\s*"([A-Za-z0-9_-]+)"/.exec(config)?.[1];
   if (!id) throw new Error("supabase/config.jsonc has no project_id");
   return `supabase_db_${id}`;
+}
+
+/**
+ * Before any test: the local database must hold nothing but test fixtures (T031). Without a local
+ * stack there is nothing to check — unit tests alone still run, and an integration test then
+ * says plainly that Supabase is not running.
+ */
+export async function setup(): Promise<void> {
+  let stack;
+  try {
+    stack = localSupabase();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("not running")) return;
+    throw error;
+  }
+  // Read once here and handed to every test file, as CI does: otherwise each file runs
+  // `supabase status` again inside its first hook, which can outlast the hook's time limit on a
+  // busy machine (T031 review). Values stay in this run's memory; nothing is printed or written.
+  process.env.SUPABASE_TEST_URL ??= stack.url;
+  process.env.SUPABASE_TEST_PUBLISHABLE_KEY ??= stack.publishableKey;
+  process.env.SUPABASE_TEST_SECRET_KEY ??= stack.secretKey;
+  process.env.SUPABASE_TEST_MAILPIT_URL ??= stack.mailpitUrl;
+  await assertCleanTestDatabase();
 }
 
 export function teardown(): void {

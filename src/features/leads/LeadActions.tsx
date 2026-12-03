@@ -38,7 +38,7 @@ interface LeadActionsProps {
 
 const LABEL = "text-sm font-semibold text-slate-700";
 const FIELD =
-  "min-h-11 flex-[1_1_9rem] rounded-lg border border-slate-400 bg-white px-3 text-slate-900";
+  "min-h-11 min-w-0 max-w-full flex-[1_1_9rem] rounded-lg border border-slate-400 bg-white px-3 text-slate-900";
 const PRIMARY =
   "min-h-11 rounded-lg bg-indigo-700 px-4 font-semibold text-white hover:bg-indigo-800 disabled:opacity-60";
 const SECONDARY =

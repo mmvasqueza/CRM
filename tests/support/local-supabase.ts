@@ -17,10 +17,17 @@ let cached: LocalSupabase | undefined;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 function fromStatus(): Record<string, string> {
-  const out = execSync("npx -y supabase@3.4.0 status -o env", {
-    stdio: ["ignore", "pipe", "ignore"],
-    encoding: "utf8",
-  });
+  let out: string;
+  try {
+    out = execSync("npx -y supabase@3.4.0 status -o env", {
+      stdio: ["ignore", "pipe", "ignore"],
+      encoding: "utf8",
+    });
+  } catch {
+    // A stopped stack makes `supabase status` exit non-zero: no values, so the caller says
+    // plainly "not running" (the global setup relies on that wording — T031 review).
+    return {};
+  }
   const values: Record<string, string> = {};
   for (const line of out.split(/\r?\n/)) {
     const match = /^([A-Z_]+)="?([^"]*)"?$/.exec(line.trim());
@@ -32,8 +39,14 @@ function fromStatus(): Record<string, string> {
 export function localSupabase(): LocalSupabase {
   if (cached) return cached;
   const env = process.env;
+  // `supabase status` only when something is missing: a partly preset environment is filled in,
+  // never mistaken for a stopped stack (T031 review).
   const status =
-    env.SUPABASE_TEST_URL && env.SUPABASE_TEST_SECRET_KEY ? {} : fromStatus();
+    env.SUPABASE_TEST_URL &&
+    env.SUPABASE_TEST_PUBLISHABLE_KEY &&
+    env.SUPABASE_TEST_SECRET_KEY
+      ? {}
+      : fromStatus();
   const url = env.SUPABASE_TEST_URL ?? status.API_URL;
   const publishableKey =
     env.SUPABASE_TEST_PUBLISHABLE_KEY ?? status.PUBLISHABLE_KEY;
