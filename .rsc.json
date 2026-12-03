@@ -10,6 +10,7 @@
     "clarify",
     "connect-tool",
     "constitution",
+    "dashboard",
     "debug",
     "decision-challenge",
     "deprecation",
@@ -36,6 +37,7 @@
     "unslop",
     "ux",
     "verify",
+    "whatsapp-telegram",
     "worktrees"
   ],
   "agents": [
@@ -46,7 +48,7 @@
     "refuter-tests"
   ],
   "ownSkills": [],
-  "catalogVersion": "4.2.1",
+  "catalogVersion": "4.2.3",
   "tier": null,
   "optOuts": [
     "trunk-open"
@@ -870,6 +872,11 @@
       "02-DOCS/wiki/harness/decisions.md": "a9c67ee6f69befac53ab55a4bb182ef39c87152c57b1b96a53a10619b7e68f9a",
       "02-DOCS/wiki/harness/installation-plan.md": "8d80b67ede64f2fed76151318739ab9b081b96b4d021dd6c0a99816456954c36",
       "02-DOCS/wiki/harness/user-profile.md": "31ac8fbffa5cfe25b921d2641755a234b283adf3b3941c6c269b948f382ec48d"
+    },
+    "maintenanceDrift": {
+      "action": "add whatsapp-telegram",
+      "recordedAt": "2026-12-03T16:03:17.755Z",
+      "requiresReassessment": true
     }
   }
 }
