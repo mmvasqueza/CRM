@@ -282,13 +282,15 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in email (T016): a token-hash link straight to /auth/callback, so the app can send it
+      // after answering and every sign-in request takes the same time (no membership timing leak).
+      // Production: paste supabase/templates/magic-link.html into the dashboard's Magic Link template.
+      "template": {
+        "magic_link": {
+          "subject": "Your sign-in link",
+          "content_path": "./supabase/templates/magic-link.html",
+        },
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

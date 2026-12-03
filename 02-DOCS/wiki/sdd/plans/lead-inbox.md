@@ -92,11 +92,13 @@ POST /api/leads   (public; CORS: INTAKE_ALLOWED_ORIGINS only; OPTIONS preflight 
           consent: true, consentVersion, turnstileToken, website /* honeypot, must be "" */ }
   -> 201 { success:true, data:null, error:null }          lead created or merged (no lead data echoed)
   -> 400 VALIDATION  { error.fields: [field names] }       Zod failure, consent ≠ true, too long
-  -> 403 ORIGIN | SPAM                                     origin not allowed; honeypot filled; Turnstile failed
-                                                           (SPAM body identical to a generic failure)
+  -> 403 FORBIDDEN                                         origin not allowed; honeypot filled; Turnstile failed
+                                                           (one body for all three, so a bot cannot tell which
+                                                           check refused it; logs say ORIGIN / SPAM_* — closing review)
   -> 429 RATE_LIMITED                                      > 5 per source / 10 min
   -> 500 INTERNAL                                          anything else; generic message
-  - order of checks: origin → body size → Zod → honeypot → rate limit → Turnstile → submit
+  - order of checks: origin → body size → Zod → rate limit → honeypot → Turnstile → submit
+    (the rate limit is counted before both spam checks, so their failures count — T012 review, 2026-11-30)
   - rate-limit key: sha256(client IP + RATE_LIMIT_SALT); raw IP never stored or logged
   - honeypot / Turnstile failures still count against the rate limit
 
@@ -269,6 +271,7 @@ Integration and pgTAP checks run against local Supabase (`supabase start`). "Red
 | T025 |  | E2E lead capture + alert | `e2e/lead-capture.spec.ts`: POST as the website → lead top of list as New/Unassigned; alert in capture mailbox with link, without email/phone/challenge | T012, T014, T019 | AC1, AC21 | 1 |
 | T026 |  | E2E login + role access | `e2e/roles.spec.ts`: signed-out redirect; sales sees all, cannot change others' lead (UI + direct call); admin reassigns and changes status | T021, T022 | AC7, AC8, AC11, AC12, AC13 | 1 |
 | T030 |  | Security headers on every CRM response: CSP (`frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (owner decision 2026-11-23, T001 review L28) | `src/config/security-headers.test.ts` red→green: the `headers()` config applies all three to `/:path*`; `e2e/roles.spec.ts` asserts them on `/login` | T001, T017 | P16–P18 (security floor; no AC) | 2 (`next.config.ts` is a deploy path) |
+| T031 |  | Test isolation (owner audit 2026-12-02): `pnpm test:coverage` with demo data in the local database gave 12 confusing failures — the “last admin” tests assumed they held the only admins, demoted their own admin, and every later members test failed as FORBIDDEN. The integration and e2e setups refuse to start when the local database holds members that are not test fixtures, naming only the domains and the fix (`npx supabase db reset`); each “last admin” test proves it is the only admin before demoting its own | `tests/support/clean-database.test.ts` red→green; with demo data seeded, `pnpm test:coverage` stops at setup with that one message (no test runs); after removal, the full CI set is green | T022, T024 | P7, P8 (tests as evidence; no AC) | 1 (test support only) |
 | T027 |  | Website form (DigitalSystemPro, branch off `Desarrollo`): submit to CRM, consent checkbox + wording v1 (es/en), honeypot, Turnstile widget, success only on 201, error with retry + WhatsApp | website `src/pages/Contact.test.tsx` (Vitest + Testing Library added) red→green: success only on 201; field errors on 400; no submit without consent; network/500 → error with WhatsApp; consent label per language + version sent | T012 (contract) | AC1, AC2, AC2b, AC2c, AC30 | 1 (other repo) |
 | T028 |  | Seed 1,000 test leads on a preview deploy; measure LCP and intake p95 | `scripts/measure-intake.ts` p95 ≤ 500 ms over 100 submissions; lab LCP ≤ 2.5 s on `/leads` (laptop profile, throttled 4G — P21); numbers recorded in progress | T025, T027 | AC16, AC17 | 1 |
 | T029 |  | Close: all done-checks pass, CI green, coverage ≥ 80 %, closing review | every row above checked; CI run green on the PR; closing review recorded in `sdd/reviews/lead-inbox.md` | all | all ACs | — |
