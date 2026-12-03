@@ -197,6 +197,18 @@
         "c:\\proyectosClaudeCode\\CRM\\.claude\\skills\\worktrees"
       ],
       "base": "c:\\proyectosClaudeCode\\CRM\\.rsc\\skills\\worktrees"
+    },
+    "dashboard": {
+      "files": [
+        "c:\\proyectosClaudeCode\\CRM\\.claude\\skills\\dashboard"
+      ],
+      "base": "c:\\proyectosClaudeCode\\CRM\\.rsc\\skills\\dashboard"
+    },
+    "whatsapp-telegram": {
+      "files": [
+        "c:\\proyectosClaudeCode\\CRM\\.claude\\skills\\whatsapp-telegram"
+      ],
+      "base": "c:\\proyectosClaudeCode\\CRM\\.rsc\\skills\\whatsapp-telegram"
     }
   },
   "agents": [
@@ -255,10 +267,11 @@
     "checkpoint",
     "learn",
     "resume-session",
+    "rsc-ship",
     "save-session"
   ],
   "commandCollisions": [],
-  "version": "4.2.1",
+  "version": "4.2.3",
   "ignoreEntriesAdded": [
     ".claude/agents/developer.md",
     ".claude/agents/finding-verifier.md",
@@ -268,6 +281,7 @@
     ".claude/commands/checkpoint.md",
     ".claude/commands/learn.md",
     ".claude/commands/resume-session.md",
+    ".claude/commands/rsc-ship.md",
     ".claude/commands/save-session.md",
     ".claude/skills/.rsc-state.json",
     ".claude/skills/analyze",
@@ -276,6 +290,7 @@
     ".claude/skills/clarify",
     ".claude/skills/connect-tool",
     ".claude/skills/constitution",
+    ".claude/skills/dashboard",
     ".claude/skills/debug",
     ".claude/skills/decision-challenge",
     ".claude/skills/deprecation",
@@ -302,6 +317,7 @@
     ".claude/skills/unslop",
     ".claude/skills/ux",
     ".claude/skills/verify",
+    ".claude/skills/whatsapp-telegram",
     ".claude/skills/worktrees",
     ".rsc"
   ]
